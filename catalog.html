@@ -25,6 +25,11 @@
   <link rel="stylesheet" href="style.css?v=1d65e059">
   <script src="prices.js?v=3326b2bc"></script>
   <script src="common.js?v=33b75004"></script>
+<style>
+    .card.sold-out h3 { text-decoration: line-through; }
+    .card.sold-out .card-photo { opacity: .6; }
+    .card button:disabled { cursor: default; }
+  </style>
 </head>
 <body>
 <header class="site-header">
@@ -363,7 +368,28 @@
     refreshCards();
   }
 
+  let soldOut = null;
+  let stockLoading = false;
+  let stockError = false;
+  async function refreshStock(){
+    if (stockLoading) return;
+    stockLoading = true;
+    try {
+      const result = await api('stock');
+      if (!result.ok || !Array.isArray(result.soldOut)) throw new Error('stock');
+      soldOut = new Set(result.soldOut);
+      stockError = false;
+    } catch {
+      soldOut = null;
+      stockError = true;
+    } finally {
+      stockLoading = false;
+      refreshCards();
+    }
+  }
+
   function addToCart(type, name, inputId){
+    if (!soldOut || soldOut.has(name)) return;
     const el = document.getElementById(inputId);
     const qty = qtyOrZero(el.value);
     el.value = qty;
@@ -388,6 +414,16 @@
   function refreshCards(sync){
     document.querySelectorAll('.add-btn').forEach(b => {
       const el = document.getElementById(b.dataset.qty);
+      const card = b.closest('.card');
+      const unavailable = soldOut && soldOut.has(b.dataset.name);
+      const blocked = !soldOut || unavailable;
+      card.classList.toggle('sold-out', Boolean(unavailable));
+      card.querySelectorAll('input, button').forEach(control => { control.disabled = Boolean(blocked); });
+      if (blocked) {
+        b.classList.remove('in-cart');
+        b.textContent = unavailable ? 'Нет в наличии' : (stockError ? 'Нет связи' : 'Проверяем наличие…');
+        return;
+      }
       const have = inCart(b.dataset.name, b.dataset.type);
       if (sync) el.value = have;
       const want = qtyOrZero(el.value);
@@ -397,8 +433,12 @@
     });
   }
   refreshCards(true);
+  refreshStock();
+  window.addEventListener('online', refreshStock);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshStock(); });
+  setInterval(() => { if (!document.hidden) refreshStock(); }, 60000);
   // Вернулись в каталог кнопкой «Назад» — показать актуальную корзину
-  window.addEventListener('pageshow', e => { if (e.persisted){ refreshCards(true); updateBar(); } });
+  window.addEventListener('pageshow', e => { if (e.persisted){ refreshStock(); refreshCards(true); updateBar(); } });
 
   // Нижняя панель: сколько штук и на какую сумму
   function updateBar(){
