@@ -27,7 +27,15 @@
   <script src="common.js?v=33b75004"></script>
 <style>
     .card.sold-out h3 { text-decoration: line-through; }
-    .card.sold-out .card-photo { opacity: .6; }
+    .card.sold-out .card-photo { position: relative; overflow: hidden; }
+    .card.sold-out .card-photo img { opacity: .6; }
+    .card.sold-out .card-photo::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(to top left, transparent calc(50% - 2px), #dc2626 calc(50% - 1.5px), #dc2626 calc(50% + 1.5px), transparent calc(50% + 2px));
+    }
     .card button:disabled { cursor: default; }
   </style>
 </head>
